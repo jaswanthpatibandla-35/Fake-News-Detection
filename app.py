@@ -4,19 +4,32 @@ import re
 import nltk
 from nltk.corpus import stopwords
 
-# Download stopwords if not already installed
-nltk.download('stopwords')
 
-# =========================
-# Load model and vectorizer
-# =========================
-model = pickle.load(open("model/fake_news_model.pkl", "rb"))
-vectorizer = pickle.load(open("model/vectorizer.pkl", "rb"))
+st.set_page_config(
+    page_title="Fake News Detection",
+    page_icon="📰",
+    layout="centered"
+)
 
-# =========================
-# Text cleaning function
-# =========================
-stop_words = set(stopwords.words("english"))
+
+try:
+    stop_words = set(stopwords.words("english"))
+except:
+    nltk.download("stopwords")
+    stop_words = set(stopwords.words("english"))
+
+
+try:
+    with open("model/fake_news_model.pkl", "rb") as f:
+        model = pickle.load(f)
+
+    with open("model/vectorizer.pkl", "rb") as f:
+        vectorizer = pickle.load(f)
+
+except Exception as e:
+    st.error("Error loading model files. Please check your model folder.")
+    st.stop()
+
 
 def clean_text(text):
     text = re.sub("[^a-zA-Z]", " ", str(text))
@@ -25,37 +38,38 @@ def clean_text(text):
     words = [word for word in words if word not in stop_words]
     return " ".join(words)
 
-# =========================
-# Streamlit UI
-# =========================
+
 st.title("📰 Fake News Detection App")
 
-st.write("Enter a news article below to check if it is Fake or Real.")
+st.write(
+    "This application uses **Machine Learning** to detect whether a news article is **Fake or Real**."
+)
 
-# Text input
-news_text = st.text_area("Enter News Text:")
+st.write("Enter a news article below and click **Check News**.")
 
-# Predict button
+
+news_text = st.text_area("Enter News Text:", height=200)
+
 if st.button("Check News"):
 
     if news_text.strip() == "":
-        st.warning("Please enter some news text.")
+        st.warning("⚠️ Please enter some news text.")
+
     else:
-        
         cleaned_text = clean_text(news_text)
 
-     
+       
         vector = vectorizer.transform([cleaned_text])
 
-        # Predict
+   
         prediction = model.predict(vector)
 
-        # Show result
+  
         if prediction[0] == 0:
-            st.error(" This is FAKE News")
+            st.error(" This is **FAKE News**")
         else:
-            st.success("This is REAL News")
+            st.success(" This is **REAL News**")
 
-# Footer
+
 st.write("---")
 st.write("Fake News Detection using Machine Learning")
