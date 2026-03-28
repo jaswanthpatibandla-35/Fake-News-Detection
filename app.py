@@ -2,35 +2,59 @@ import streamlit as st
 import pickle
 import re
 import nltk
+import os
 from nltk.corpus import stopwords
 
-
+# =========================
+# Page Config
+# =========================
 st.set_page_config(
     page_title="Fake News Detection",
     page_icon="📰",
     layout="centered"
 )
 
-
+# =========================
+# Download NLTK Data
+# =========================
 try:
-    stop_words = set(stopwords.words("english"))
-except:
-    nltk.download("stopwords")
-    stop_words = set(stopwords.words("english"))
+    nltk.data.find('corpora/stopwords')
+except LookupError:
+    nltk.download('stopwords')
 
+stop_words = set(stopwords.words("english"))
 
-try:
-    with open("model/fake_news_model.pkl", "rb") as f:
-        model = pickle.load(f)
+# =========================
+# Load Model Safely
+# =========================
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-    with open("model/vectorizer.pkl", "rb") as f:
-        vectorizer = pickle.load(f)
+model_path = os.path.join(BASE_DIR, "model", "fake_news_model.pkl")
+vectorizer_path = os.path.join(BASE_DIR, "model", "vectorizer.pkl")
 
-except Exception as e:
-    st.error("Error loading model files. Please check your model folder.")
+@st.cache_resource
+def load_model():
+    try:
+        with open(model_path, "rb") as f:
+            model = pickle.load(f)
+
+        with open(vectorizer_path, "rb") as f:
+            vectorizer = pickle.load(f)
+
+        return model, vectorizer
+
+    except Exception as e:
+        st.error(f"❌ Model loading failed: {e}")
+        return None, None
+
+model, vectorizer = load_model()
+
+if model is None or vectorizer is None:
     st.stop()
 
-
+# =========================
+# Text Cleaning Function
+# =========================
 def clean_text(text):
     text = re.sub("[^a-zA-Z]", " ", str(text))
     text = text.lower()
@@ -38,38 +62,39 @@ def clean_text(text):
     words = [word for word in words if word not in stop_words]
     return " ".join(words)
 
-
+# =========================
+# UI Design
+# =========================
 st.title("📰 Fake News Detection App")
 
-st.write(
-    "This application uses **Machine Learning** to detect whether a news article is **Fake or Real**."
+st.markdown(
+"""
+This app uses **Machine Learning** to classify news as:
+
+- ✅ **Real News**
+- 🚨 **Fake News**
+"""
 )
 
-st.write("Enter a news article below and click **Check News**.")
+# Input box
+news_text = st.text_area("✍️ Enter News Content:", height=200)
 
-
-news_text = st.text_area("Enter News Text:", height=200)
-
-if st.button("Check News"):
-
+# Button
+if st.button("🔍 Analyze News"):
     if news_text.strip() == "":
-        st.warning("⚠️ Please enter some news text.")
-
+        st.warning("⚠️ Please enter some text.")
     else:
-        cleaned_text = clean_text(news_text)
-
-       
-        vector = vectorizer.transform([cleaned_text])
-
-   
+        cleaned = clean_text(news_text)
+        vector = vectorizer.transform([cleaned])
         prediction = model.predict(vector)
 
-  
+        st.write("### Result:")
+
         if prediction[0] == 0:
-            st.error(" This is **FAKE News**")
+            st.error("🚨 FAKE NEWS DETECTED")
         else:
-            st.success(" This is **REAL News**")
+            st.success("✅ REAL NEWS")
 
-
-st.write("---")
-st.write("Fake News Detection using Machine Learning")
+# Footer
+st.markdown("---")
+st.caption("Built using Streamlit & Machine Learning")
